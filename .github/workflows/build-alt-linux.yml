@@ -1,0 +1,108 @@
+name: Build ALT Linux P11 RPM Packages
+
+on:
+  push:
+    branches: [aspia_alt_linux]
+  workflow_dispatch:
+
+env:
+  RPM_TOPDIR: /root/rpmbuild
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: p8org/altlinux:p11
+
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y \
+            rpm-build cmake gcc-c++ make git tar gzip \
+            qt6-base-devel qt6-svg-devel qt6-tools-devel qt6-declarative-devel qt6-multimedia-devel \
+            libprotobuf-devel libvpx-devel libopus-devel libssl-devel libzstd-devel \
+            libcurl-devel libyuv-devel libenet-devel libminiupnpc-devel \
+            libjpeg-devel libopenh264-devel libgtest-devel asio-devel \
+            libsqlite3-devel libicu-devel libqt6-private-devel \
+            qt6-base-private-devel qt6-declarative-private-devel \
+            libSM-devel libxcbutil-icccm-devel libxcbutil-image-devel libxcbutil-keysyms-devel \
+            libmtdev-devel libts-devel libinput-devel \
+            libX11-devel libXfixes-devel libXdamage-devel libXrandr-devel libXtst-devel \
+            libXi-devel libXext-devel
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: aspia_alt_linux
+
+      - name: Prepare RPM build tree
+        run: |
+          mkdir -p $RPM_TOPDIR/{SOURCES,SPECS,BUILD,RPMS,SRPMS}
+          cp alt-linux/aspia.spec $RPM_TOPDIR/SPECS/
+          cp alt-linux/aspia-remove-vcpkg.patch $RPM_TOPDIR/SOURCES/
+          cp alt-linux/setup-cmake-configs.sh $RPM_TOPDIR/SOURCES/
+          cp alt-linux/sources/main.tar.gz $RPM_TOPDIR/SOURCES/
+          cp alt-linux/sources/inipp.tar.gz $RPM_TOPDIR/SOURCES/
+          cp alt-linux/sources/nayuki-qr-code-generator.tar.gz $RPM_TOPDIR/SOURCES/
+          cp alt-linux/sources/aspia-3.0.0.tar.gz $RPM_TOPDIR/SOURCES/
+
+      - name: Build RPM packages
+        run: |
+          rpmbuild -ba $RPM_TOPDIR/SPECS/aspia.spec
+
+      - name: Collect RPM artifacts
+        run: |
+          mkdir -p /tmp/rpms
+          cp $RPM_TOPDIR/RPMS/x86_64/aspia-*.rpm /tmp/rpms/
+          ls -la /tmp/rpms/
+
+      - name: Upload RPM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: alt-linux-rpms
+          path: /tmp/rpms/*.rpm
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+
+    steps:
+      - name: Download RPM artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: alt-linux-rpms
+          path: /tmp/rpms
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: alt-linux-v3.0.0
+          name: "Aspia 3.0.0 — ALT Linux P11"
+          body: |
+            ## Aspia 3.0.0 для ALT Linux P11 (Nemorosa)
+
+            Автоматическая сборка пакетов RPM для **ALT Linux P11 x86_64**.
+
+            ### Оригинальный репозиторий
+            https://github.com/dchapyshev/aspia
+
+            ### Включённые пакеты
+            - **aspia-console** — клиент для управления удалёнными хостами
+            - **aspia-host** — служба хоста для приёма входящих подключений (включает systemd-юнит)
+
+            ### Установка
+            ```bash
+            sudo apt-get install ./aspia-console-3.0.0-1.x86_64.rpm ./aspia-host-3.0.0-1.x86_64.rpm
+            ```
+
+            ### Что изменено по сравнению с оригиналом
+            - Сборка через системные пакеты ALT Linux вместо vcpkg
+            - Патч для совместимости с системными библиотеками (miniupnpc, protobuf, Qt6)
+            - libwebm собирается из bundled исходников (нет системного пакета)
+            - nayuki-qr-code-generator и inipp включены в сборку
+          files: /tmp/rpms/*.rpm
+          draft: false
+          prerelease: false

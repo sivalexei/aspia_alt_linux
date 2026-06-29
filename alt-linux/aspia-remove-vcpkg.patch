@@ -1,0 +1,264 @@
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-06-22 12:08:08.000000000 +0300
++++ b/CMakeLists.txt	2026-06-29 02:16:05.627585598 +0300
+@@ -32,17 +32,6 @@
+ set(ASPIA_VERSION_MINOR 0)
+ set(ASPIA_VERSION_PATCH 0)
+ 
+-# On CI installed dir could be outside of vcpkg root
+-if ("$ENV{VCPKG_INSTALLED_DIR}" STREQUAL "")
+-    set(VCPKG_INSTALLED_DIR $ENV{VCPKG_ROOT}/installed)
+-    message(STATUS "VCPKG_INSTALLED_DIR -> redefine: ${VCPKG_INSTALLED_DIR}")
+-else()
+-    set(VCPKG_INSTALLED_DIR $ENV{VCPKG_INSTALLED_DIR})
+-    message(STATUS "VCPKG_INSTALLED_DIR -> external: ${VCPKG_INSTALLED_DIR}")
+-endif()
+-
+-message(STATUS "VCPKG_TARGET_TRIPLET: ${VCPKG_TARGET_TRIPLET}")
+-message(STATUS "VCPKG_HOST_TRIPLET: ${VCPKG_HOST_TRIPLET}")
+ 
+ add_definitions(-DASPIA_VERSION_MAJOR=${ASPIA_VERSION_MAJOR}
+                 -DASPIA_VERSION_MINOR=${ASPIA_VERSION_MINOR}
+@@ -75,21 +64,21 @@
+ find_package(Qt6DeviceDiscoverySupportPrivate CONFIG REQUIRED)
+ find_package(Qt6FbSupportPrivate CONFIG REQUIRED)
+ 
+-find_package(asio CONFIG REQUIRED)
+-find_package(CURL CONFIG REQUIRED)
+-find_package(GTest CONFIG REQUIRED)
++find_package(asio REQUIRED)
++find_package(CURL REQUIRED)
++find_package(GTest REQUIRED)
+ find_package(JPEG REQUIRED)
+-find_package(libyuv CONFIG REQUIRED)
+-find_package(miniupnpc CONFIG REQUIRED)
++find_package(libyuv REQUIRED)
++find_package(miniupnpc REQUIRED)
+ find_package(OpenSSL REQUIRED)
+-find_package(Opus CONFIG REQUIRED)
+-find_package(protobuf CONFIG REQUIRED)
+-find_package(unofficial-libvpx CONFIG REQUIRED)
+-find_package(unofficial-libwebm CONFIG REQUIRED)
+-find_package(unofficial-enet CONFIG REQUIRED)
+-find_package(unofficial-nayuki-qr-code-generator CONFIG REQUIRED)
+-find_package(unofficial-sqlite3 CONFIG REQUIRED)
+-find_package(zstd CONFIG REQUIRED)
++find_package(Opus REQUIRED)
++find_package(protobuf REQUIRED)
++find_package(libvpx REQUIRED)
++find_package(libwebm REQUIRED)
++find_package(enet REQUIRED)
++find_package(nayuki-qr-code-generator REQUIRED)
++find_package(SQLite3 REQUIRED)
++find_package(zstd REQUIRED)
+ find_path(INIPP_INCLUDE_DIRS "inipp.h")
+ find_path(OPENH264_INCLUDE_DIR "wels/codec_api.h" REQUIRED)
+ find_library(OPENH264_LIBRARY NAMES openh264 REQUIRED)
+@@ -167,12 +156,12 @@
+ 
+ # libwebm headers cross-include via "common/webmids.h", so we need
+ # <prefix>/include/webm on the search path in addition to <prefix>/include.
+-get_target_property(_libwebm_inc_dirs unofficial::libwebm::libwebm INTERFACE_INCLUDE_DIRECTORIES)
++get_target_property(_libwebm_inc_dirs webm::libwebm INTERFACE_INCLUDE_DIRECTORIES)
+ set(_libwebm_extra_includes)
+ foreach(_dir IN LISTS _libwebm_inc_dirs)
+     list(APPEND _libwebm_extra_includes "${_dir}/webm")
+ endforeach()
+-set_property(TARGET unofficial::libwebm::libwebm APPEND PROPERTY
++set_property(TARGET webm::libwebm APPEND PROPERTY
+              INTERFACE_INCLUDE_DIRECTORIES ${_libwebm_extra_includes})
+ 
+ enable_testing()
+diff -ruN a/source/base/CMakeLists.txt b/source/base/CMakeLists.txt
+--- a/source/base/CMakeLists.txt	2026-06-22 12:08:08.000000000 +0300
++++ b/source/base/CMakeLists.txt	2026-06-29 02:16:05.656586626 +0300
+@@ -700,7 +700,7 @@
+ endif()
+ 
+ if (LINUX)
+-    set(BASE_PLATFORM_LIBS ${X11_LIB} ${XFIXES_LIB} stdc++fs)
++    set(BASE_PLATFORM_LIBS ${X11_LIB} ${XFIXES_LIB})
+ endif()
+ 
+ if (ANDROID)
+@@ -715,7 +715,7 @@
+ endif()
+ 
+ if (LINUX)
+-    set(BASE_TESTS_PLATFORM_LIBS stdc++fs)
++    set(BASE_TESTS_PLATFORM_LIBS)
+ endif()
+ 
+ if (APPLE)
+diff -ruN a/source/base/net/upnp_port_mapper.cc b/source/base/net/upnp_port_mapper.cc
+--- a/source/base/net/upnp_port_mapper.cc	2026-06-22 12:08:08.000000000 +0300
++++ b/source/base/net/upnp_port_mapper.cc	2026-06-29 02:16:05.677587370 +0300
+@@ -130,10 +130,9 @@
+     ScopedUpnpUrls urls;
+     IGDdatas data;
+     char lan_address[64] = { 0 };
+-    char wan_address[64] = { 0 };
+ 
+     int igd = UPNP_GetValidIGD(device_list.get(), &urls.value, &data,
+-        lan_address, sizeof(lan_address), wan_address, sizeof(wan_address));
++        lan_address, sizeof(lan_address));
+ 
+     // A non-zero result means UPNP_GetValidIGD allocated the urls; mark them for release on exit.
+     urls.allocated = (igd != 0);
+diff -ruN a/source/client/CMakeLists.txt b/source/client/CMakeLists.txt
+--- a/source/client/CMakeLists.txt	2026-06-22 12:08:08.000000000 +0300
++++ b/source/client/CMakeLists.txt	2026-06-29 02:16:05.656586626 +0300
+@@ -348,7 +348,7 @@
+ endif()
+ 
+ if (LINUX)
+-    set(CLIENT_PLATFORM_LIBS stdc++fs ${XFIXES_LIB})
++    set(CLIENT_PLATFORM_LIBS ${XFIXES_LIB})
+ endif()
+ 
+ if (APPLE)
+diff -ruN a/source/CMakeLists.txt b/source/CMakeLists.txt
+--- a/source/CMakeLists.txt	2026-06-22 12:08:08.000000000 +0300
++++ b/source/CMakeLists.txt	2026-06-29 02:16:05.659586732 +0300
+@@ -63,8 +63,8 @@
+         Qt6::DeviceDiscoverySupportPrivate
+         Qt6::FbSupportPrivate
+         Qt6::QICOPlugin
+-        Qt6::PrintSupport Qt6::PrintSupport_resources_1 Qt6::PrintSupport_resources_2
+-        Qt6::Widgets_resources_1 Qt6::Widgets_resources_2)
++        Qt6::PrintSupport
++        )
+ endif()
+ 
+ if (WIN32)
+@@ -73,7 +73,7 @@
+ 
+ if (LINUX)
+     set(QT_PLATFORM_LIBS
+-        Qt6::EglFSDeviceIntegrationPrivate Qt6::EglFSDeviceIntegrationPrivate_resources_1
++        Qt6::EglFSDeviceIntegrationPrivate
+         Qt6::OpenGL
+         Qt6::InputSupportPrivate
+         Qt6::XcbQpaPrivate)
+@@ -87,18 +87,18 @@
+ 
+ set(THIRD_PARTY_LIBS
+     CURL::libcurl
+-    protobuf::libprotobuf-lite
+-    zstd::libzstd_static
++    protobuf::libprotobuf
++    zstd::libzstd
+     OpenSSL::Crypto
+     OpenSSL::SSL
+     Opus::opus
+     ${OPENH264_LIBRARY}
+-    unofficial::libwebm::libwebm
+-    unofficial::libvpx::libvpx
+-    unofficial::enet::enet
++    webm::libwebm
++    vpx::vpx
++    enet::enet
+     miniupnpc::miniupnpc
+-    unofficial::nayuki-qr-code-generator::nayuki-qr-code-generator
+-    unofficial::sqlite3::sqlite3
++    nayuki-qr-code-generator::nayuki-qr-code-generator
++    SQLite::SQLite3
+     yuv)
+ 
+ if (LINUX OR APPLE)
+@@ -177,19 +177,19 @@
+ message(STATUS "Linker flags (exe debug): ${CMAKE_EXE_LINKER_FLAGS_DEBUG}")
+ 
+ # Get git branch info.
+-execute_process(COMMAND git rev-parse --abbrev-ref HEAD
++execute_process(COMMAND /bin/false #git rev-parse --abbrev-ref HEAD
+                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                 OUTPUT_VARIABLE GIT_CURRENT_BRANCH
+                 OUTPUT_STRIP_TRAILING_WHITESPACE)
+ 
+ # Get git commit hash.
+-execute_process(COMMAND git rev-parse HEAD
++execute_process(COMMAND /bin/false #git rev-parse HEAD
+                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                 OUTPUT_VARIABLE GIT_COMMIT_HASH
+                 OUTPUT_STRIP_TRAILING_WHITESPACE)
+ 
+ # Get git commit count.
+-execute_process(COMMAND git rev-list --count HEAD
++execute_process(COMMAND /bin/false #git rev-list --count HEAD
+                 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                 OUTPUT_VARIABLE GIT_COMMIT_COUNT
+                 OUTPUT_STRIP_TRAILING_WHITESPACE)
+@@ -251,7 +251,7 @@
+         aspia_file_agent
+             BUNDLE DESTINATION . COMPONENT host
+             RUNTIME DESTINATION bin COMPONENT host
+-            LIBRARY DESTINATION lib COMPONENT host)
++            LIBRARY DESTINATION lib64 COMPONENT host)
+     set(CPACK_COMPONENT_HOST_NAME "aspia-host")
+     set(CPACK_COMPONENT_HOST_DISPLAY_NAME "Aspia Host")
+     set(CPACK_COMPONENT_HOST_DESCRIPTION "Remote desktop software.")
+diff -ruN a/source/host/CMakeLists.txt b/source/host/CMakeLists.txt
+--- a/source/host/CMakeLists.txt	2026-06-22 12:08:08.000000000 +0300
++++ b/source/host/CMakeLists.txt	2026-06-29 02:22:24.255988307 +0300
+@@ -152,10 +152,16 @@
+     aspia_base
+     aspia_common
+     aspia_proto
+-    ${HOST_PLATFORM_LIBS}
+     ${QT_COMMON_LIBS}
+     ${QT_PLATFORM_LIBS}
+-    ${THIRD_PARTY_LIBS})
++    ${THIRD_PARTY_LIBS}
++    ${XFIXES_LIB}
++    ${XDAMAGE_LIB}
++    ${XRANDR_LIB}
++    ${XTST_LIB}
++    ${XI_LIB}
++    ${X11_LIB}
++    ${XEXT_LIB})
+ set_target_properties(aspia_host_core PROPERTIES COMPILE_DEFINITIONS "HOST_IMPLEMENTATION")
+ set_property(TARGET aspia_host_core PROPERTY AUTOMOC ON)
+ set_property(TARGET aspia_host_core PROPERTY AUTOUIC ON)
+@@ -166,7 +172,7 @@
+ 
+ if (LINUX)
+     set(HOST_PLATFORM_LIBS
+-        stdc++fs
++       
+         ${XFIXES_LIB}
+         ${XDAMAGE_LIB}
+         ${XRANDR_LIB}
+diff -ruN a/source/relay/CMakeLists.txt b/source/relay/CMakeLists.txt
+--- a/source/relay/CMakeLists.txt	2026-06-22 12:08:08.000000000 +0300
++++ b/source/relay/CMakeLists.txt	2026-06-29 02:16:05.656586626 +0300
+@@ -46,7 +46,7 @@
+ endif()
+ 
+ if (LINUX)
+-    set(RELAY_PLATFORM_LIBS stdc++fs)
++    set(RELAY_PLATFORM_LIBS)
+ endif()
+ 
+ if (APPLE)
+diff -ruN a/source/router/CMakeLists.txt b/source/router/CMakeLists.txt
+--- a/source/router/CMakeLists.txt	2026-06-22 12:08:08.000000000 +0300
++++ b/source/router/CMakeLists.txt	2026-06-29 02:16:05.656586626 +0300
+@@ -58,7 +58,7 @@
+ endif()
+ 
+ if (LINUX)
+-    set(ROUTER_PLATFORM_LIBS stdc++fs)
++    set(ROUTER_PLATFORM_LIBS)
+ endif()
+ 
+ if (APPLE)
+diff -ruN a/source/tools/qtprotoc/CMakeLists.txt b/source/tools/qtprotoc/CMakeLists.txt
+--- a/source/tools/qtprotoc/CMakeLists.txt	2026-06-22 12:08:08.000000000 +0300
++++ b/source/tools/qtprotoc/CMakeLists.txt	2026-06-29 02:16:05.661586803 +0300
+@@ -33,4 +33,4 @@
+ endif()
+ 
+ add_executable(qtprotoc main.cc)
+-target_link_libraries(qtprotoc PRIVATE protobuf::libprotoc)
++target_link_libraries(qtprotoc PRIVATE protobuf::libprotoc protobuf::libprotobuf)
