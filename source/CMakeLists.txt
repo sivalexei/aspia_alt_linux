@@ -197,15 +197,17 @@ execute_process(COMMAND git rev-parse HEAD
                 OUTPUT_VARIABLE GIT_COMMIT_HASH
                 OUTPUT_STRIP_TRAILING_WHITESPACE)
 
-# Get git commit count.
-execute_process(COMMAND git rev-list --count HEAD
-                WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-                OUTPUT_VARIABLE GIT_COMMIT_COUNT
-                OUTPUT_STRIP_TRAILING_WHITESPACE)
+# Get git commit count (skip if already set via cmake -D).
+if (NOT DEFINED GIT_COMMIT_COUNT)
+    execute_process(COMMAND git rev-list --count HEAD
+                    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                    OUTPUT_VARIABLE GIT_COMMIT_COUNT
+                    OUTPUT_STRIP_TRAILING_WHITESPACE)
 
-if (NOT GIT_COMMIT_COUNT GREATER 0)
-    message(STATUS "Failed to determine the number of commits")
-    set(GIT_COMMIT_COUNT 0)
+    if (NOT GIT_COMMIT_COUNT GREATER 0)
+        message(STATUS "Failed to determine the number of commits")
+        set(GIT_COMMIT_COUNT 0)
+    endif()
 endif()
 
 # Add git branch and commit hash to definitions.
