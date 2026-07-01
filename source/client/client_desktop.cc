@@ -230,13 +230,6 @@ void ClientDesktop::setDesktopConfig(const proto::DesktopConfig& desktop_config)
 
     ConfigFactory::fixupDesktopConfig(&desktop_config_);
 
-    // If the session is not already running, then we do not need to send the configuration.
-    if (!started_)
-    {
-        LOG(LS_INFO) << "Session not started yet";
-        return;
-    }
-
     if (!(desktop_config_.flags() & proto::ENABLE_CURSOR_SHAPE))
     {
         LOG(LS_INFO) << "Cursor shape disabled";
@@ -244,6 +237,13 @@ void ClientDesktop::setDesktopConfig(const proto::DesktopConfig& desktop_config)
     }
 
     input_event_filter_.setClipboardEnabled(desktop_config_.flags() & proto::ENABLE_CLIPBOARD);
+
+    // If the session is not already running, then we do not need to send the configuration.
+    if (!started_)
+    {
+        LOG(LS_INFO) << "Session not started yet";
+        return;
+    }
 
     outgoing_message_->Clear();
     outgoing_message_->mutable_config()->CopyFrom(desktop_config_);
